@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>《精神病患》核心循环验证原型 v0.1</title>
+<style>
+  :root{
+    --bg:#0d1117;--bg2:#161b22;--card:#1c2128;--line:#30363d;
+    --txt:#e6edf3;--muted:#8b949e;
+    --doc:#e5484d;--doc2:#ff6369;--pol:#3b82f6;--pol2:#60a5fa;
+    --patient:#d29922;--gas:#3fb950;--gold:#d29922;--purple:#a371f7;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--txt);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.5}
+  .app{max-width:1500px;margin:0 auto;padding:16px}
+  header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px}
+  header h1{font-size:20px;font-weight:800;background:linear-gradient(120deg,var(--doc2),var(--purple),var(--pol2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .badge{font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:12px;padding:3px 10px}
+  .topstats{display:flex;gap:18px;margin-left:auto;align-items:center;flex-wrap:wrap}
+  .stat{font-size:12px;color:var(--muted)}
+  .stat b{color:var(--txt);font-size:14px}
+
+  .honor-wrap{flex:1;min-width:260px}
+  .honor-labels{display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px}
+  .honor-bar{height:16px;border-radius:8px;overflow:hidden;display:flex;border:1px solid var(--line)}
+  .honor-doc{background:linear-gradient(90deg,#8b2529,var(--doc));transition:width .4s}
+  .honor-pol{background:linear-gradient(90deg,var(--pol),#1e3a5f);transition:width .4s}
+
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+  @media(max-width:1050px){.layout{grid-template-columns:1fr}}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+  .panel h3{font-size:13px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:7px;color:var(--txt)}
+  .panel h3 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+
+  .map-wrap{position:relative;background:#0a0e14;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  canvas{display:block;width:100%;height:auto;cursor:crosshair}
+  .map-hint{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--muted);background:rgba(13,17,23,.7);padding:4px 9px;border-radius:6px;pointer-events:none}
+
+  .compass{display:flex;align-items:center;gap:12px}
+  .compass canvas{width:64px;height:64px;background:var(--bg2);border:1px solid var(--line);border-radius:50%;flex:none}
+  .wind-info{font-size:12px;color:var(--muted)}
+  .wind-info b{color:var(--txt)}
+  .wind-dir{font-size:15px;font-weight:700;color:var(--gold)}
+
+  .ctrl-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  button{background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:6px 11px;font-size:12px;cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--muted);background:#22272e}
+  button:active{transform:translateY(1px)}
+  button.on{background:var(--pol);border-color:var(--pol2);color:#fff}
+  button.doc{background:rgba(229,72,77,.15);border-color:var(--doc);color:var(--doc2)}
+  button.pol{background:rgba(59,130,246,.15);border-color:var(--pol);color:var(--pol2)}
+  button.gas{background:rgba(63,185,80,.15);border-color:var(--gas);color:var(--gas)}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  label{font-size:11px;color:var(--muted);display:block;margin:8px 0 3px}
+  select{width:100%;background:var(--bg2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:12px}
+  .calc-result{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:8px;font-size:12px}
+  .calc-result .pct{font-size:24px;font-weight:800;color:var(--gold)}
+  .calc-bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:6px 0}
+  .calc-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--doc));transition:width .3s}
+
+  .sel-info{font-size:12px;color:var(--muted)}
+  .sel-info b{color:var(--txt)}
+  .hpbar{height:7px;background:var(--line);border-radius:4px;overflow:hidden;margin:5px 0}
+  .hpbar i{display:block;height:100%;background:var(--gas)}
+  .states{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+  .state{padding:2px 7px;border-radius:10px;font-size:11px}
+  .state.inf{background:rgba(163,113,247,.2);color:var(--purple)}
+  .state.bleed{background:rgba(229,72,77,.2);color:var(--doc2)}
+  .state.frac{background:rgba(210,153,34,.2);color:var(--gold)}
+  .none{color:var(--muted);font-size:12px}
+
+  .log{font-size:11.5px;font-family:ui-monospace,Menlo,Consolas,monospace;max-height:190px;overflow-y:auto}
+  .log div{padding:2px 0;border-bottom:1px solid rgba(48,54,61,.5);color:var(--muted)}
+  .log .t{color:var(--purple)}
+  .log .doc{color:var(--doc2)} .log .pol{color:var(--pol2)} .log .sys{color:var(--gold)}
+
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-top:10px}
+  .legend span{display:flex;align-items:center;gap:5px}
+  .legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .footnote{font-size:11px;color:var(--muted);margin-top:8px;line-height:1.6}
+  .radio{color:var(--gold)}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>《精神病患》核心循环验证</h1>
+    <span class="badge">原型 v0.1 · 战术沙盘</span>
+    <div class="topstats">
+      <span class="stat">游戏时间 <b id="timeStr">00:00</b></span>
+      <span class="stat">电台 <b id="radioStat">完好</b></span>
+    </div>
+  </header>
+
+  <div class="honor-wrap">
+    <div class="honor-labels"><span style="color:var(--doc2)">医生 <b id="docHonorTxt">50%</b>（NPC <span id="docNpcTxt">6</span>）</span><span style="color:var(--pol2)">警方 <b id="polHonorTxt">50%</b>（NPC <span id="polNpcTxt">6</span>）</span></div>
+    <div class="honor-bar"><div class="honor-doc" id="honorDoc" style="width:50%"></div><div class="honor-pol" id="honorPol" style="width:50%"></div></div>
+  </div>
+
+  <div class="layout" style="margin-top:14px">
+    <!-- 左：地图 -->
+    <div>
+      <div class="map-wrap">
+        <canvas id="map" width="900" height="600"></canvas>
+        <div class="map-hint">点击单位可选中 · 毒气随风向扩散 · 选中玩家显示听觉椭圆</div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--doc)"></i>医生</span>
+        <span><i style="background:var(--pol)"></i>警方</span>
+        <span><i style="background:var(--patient)"></i>病人</span>
+        <span><i style="background:#a371f7"></i>医生NPC</span>
+        <span><i style="background:#60a5fa"></i>警方NPC</span>
+        <span><i style="background:var(--gas)"></i>毒气云</span>
+        <span><i style="background:#666;border:1px dashed #999"></i>热点区</span>
+      </div>
+    </div>
+
+    <!-- 右：控制台 -->
+    <div>
+      <div class="panel">
+        <h3><span class="dot" style="background:var(--gold)"></span>风向与气流</h3>
+        <div class="compass">
+          <canvas id="compass" width="128" height="128"></canvas>
+          <div class="wind-info">
+            <div class="wind-dir" id="windDirTxt">北 · 0°</div>
+            <div>风力 <b id="windLvTxt">2 和风</b></div>
+            <div>下次演进 <b id="windNextTxt">--s</b></div>
+            <div>毒气移速 <b id="gasSpeedTxt">4 m/s</b></div>
+          </div>
+        </div>
+        <div class="footnote">风向由柏林噪声驱动，每 5 分钟（原型中加速为 <span id="periodSec">20</span>s）采样演进。顺风听觉更远、逆风更近。</div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="dot" style="background:var(--purple)"></span>时间控制</h3>
+        <div class="ctrl-row">
+          <button id="btnPlay" class="on">⏸ 暂停</button>
+          <button class="spd" data-s="1">1×</button>
+          <button class="spd" data-s="3">3×</button>
+          <button class="spd on" data-s="6">6×</button>
+          <button class="spd" data-s="12">12×</button>
+          <button id="btnReset">重置</button>
+        </div>
+        <div class="footnote">速度即"1 现实秒 = N 游戏秒"。默认 6×，毒气 30 秒≈5 秒现实时间。</div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="dot" style="background:var(--doc2)"></span>选中单位</h3>
+        <div class="sel-info" id="selInfo">未选中单位。点击地图上的圆点。</div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="dot" style="background:var(--gas)"></span>感染概率判定器</h3>
+        <label>伤口类型</label>
+        <select id="wound"><option value="scratch">擦伤 / 摔伤（5%）</option><option value="gun">枪伤（15%）</option><option value="stab" selected>刺伤 / 手术刀（30%）</option><option value="trap">陷阱伤（40%）</option></select>
+        <label>环境</label>
+        <select id="env"><option value="clean">洁净环境（×0.5）</option><option value="normal" selected>普通环境（×1.0）</option><option value="dirty">污染环境（×2.0）</option></select>
+        <label>带伤移动距离</label>
+        <select id="move"><option value="none" selected>0–100 米（+0%）</option><option value="mid">100–500 米（+10%）</option><option value="far">500 米以上（+20%）</option></select>
+        <div class="calc-result">
+          <div style="color:var(--muted)">最终感染概率</div>
+          <div class="pct" id="probPct">30%</div>
+          <div class="calc-bar"><i id="probBar" style="width:30%"></i></div>
+          <button id="btnRoll" style="width:100%">🎲 掷骰判定一次</button>
+          <div id="rollResult" style="margin-top:8px;color:var(--muted)">—</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="dot" style="background:var(--pol2)"></span>事件触发</h3>
+        <div class="ctrl-row">
+          <button class="doc" id="evtTreat">治疗病人</button>
+          <button class="pol" id="evtRescue">救出病人</button>
+          <button class="doc" id="evtKill">击杀警方</button>
+          <button class="doc" id="evtStab">刀伤攻击</button>
+        </div>
+        <div class="ctrl-row">
+          <button class="gas" id="evtGas">投毒气弹</button>
+          <button class="doc" id="evtTrap">放陷阱</button>
+          <button class="doc" id="evtRadio">拆电台 +10s</button>
+          <button class="pol" id="evtAirdrop">空投补给</button>
+        </div>
+        <div class="footnote">治疗/救人/击杀/拆电台会改变荣誉值；NPC 数量随荣誉值动态联动。刀伤攻击对选中玩家按上方概率判定感染。</div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="dot" style="background:var(--muted)"></span>事件日志</h3>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // ---------- 常量 ----------
+  var W=900,H=600,PPM=2;            // 2px = 1米
+  var WIND_PERIOD=20;                // 原型中每20s(代表5分钟)换一次风向采样
+  var GAS_LIFE=30, GAS_R=15, GAS_DPS=5; // 毒气：30秒/15米/每秒5点
+  var HEAR_BASE={police:40,doctor:50}; // 基础听觉半径(米)
+  var HEAR_MULT={walk:1,run:1.5,trap:2,gun:4};
+  var HEAR_POS=[1,1.15,1.3,1.5], HEAR_NEG=[1,0.85,0.7,0.5];
+  var GAS_SPEED=[0,2,4,7];          // 各级风力下毒气移速 m/s
+  var WIND_LV_NAME=["0 无风","1 微风","2 和风","3 强风"];
+  var DIR_NAME=["北","东北","东","东南","南","西南","西","西北"];
+
+  // ---------- 柏林噪声 ----------
+  var SEED=Math.random()*1000;
+  function hash(n){var x=Math.sin(n*127.1+SEED)*43758.5453;return x-Math.floor(x);}
+  function smooth(t){return t*t*(3-2*t);}
+  function noise1(x){var i=Math.floor(x),f=x-i;return hash(i)*(1-smooth(f))+hash(i+1)*smooth(f);}
+
+  // ---------- 游戏状态 ----------
+  var state;
+  function makeUnit(id,type,x,y,team){
+    return {id:id,type:type,x:x,y:y,team:team,hp:type==='doctor'?100:100,maxHp:type==='doctor'?200:100,
+      states:[],target:null,alive:true};
+  }
+  function initState(){
+    var units=[];
+    units.push(makeUnit('D0','doctor',180,300,'doc'));
+    var pw=[[700,140],[720,300],[700,460],[560,220]];
+    for(var i=0;i<4;i++)units.push(makeUnit('P'+i,'police',pw[i][0],pw[i][1],'pol'));
+    var hot=[[250,150],[450,300],[250,470],[650,480]];
+    for(var i=0;i<5;i++)units.push(makeUnit('B'+i,'patient',hot[i%4][0]+Math.random()*40,hot[i%4][1]+Math.random()*40,'patient'));
+    var npcs=[];
+    return {t:0,units:units,npcs:npcs,gases:[],traps:[],airdrops:[],
+      honor:{doc:50,pol:50},radioHp:100,running:true,speed:6,
+      wind:{angle:0,level:2,targetAngle:0,targetLevel:2,lastSample:-999},
+      selected:null,logs:[]};
+  }
+
+  function log(cls,msg){
+    var mm=String(Math.floor(state.t/60)).padStart(2,'0');
+    var ss=String(Math.floor(state.t%60)).padStart(2,'0');
+    state.logs.unshift('<div><span class="t">'+mm+':'+ss+'</span> <span class="'+cls+'">'+msg+'</span></div>');
+    if(state.logs.length>60)state.logs.length=60;
+    renderLog();
+  }
+
+  // ---------- 风向(柏林噪声) ----------
+  function updateWind(){
+    var step=Math.floor(state.t/WIND_PERIOD);
+    var w=state.wind;
+    if(step!==w.lastSample){
+      w.lastSample=step;
+      w.targetAngle=noise1(step*0.7+1)*Math.PI*2;
+      w.targetLevel=Math.floor(noise1(step*0.9+50)*3.999);
+      log('sys','风向演进 → '+DIR_NAME[Math.floor((w.targetAngle%(2*Math.PI))/(Math.PI/4))%8]+' · '+WIND_LV_NAME[w.targetLevel]);
+    }
+    // 平滑过渡
+    var k=0.02;
+    var da=((w.targetAngle-w.angle+Math.PI*3)%(Math.PI*2))-Math.PI;
+    w.angle+=da*k;
+    w.level=w.targetLevel;
+  }
+  function windNext(){return Math.max(0,(state.wind.lastSample+1)*WIND_PERIOD-state.t);}
+
+  // ---------- 荣誉值 / NPC 联动 ----------
+  function syncNpcCount(){
+    var wantDoc=Math.round(3+state.honor.doc/100*6);
+    var wantPol=Math.round(3+state.honor.pol/100*6);
+    var curDoc=state.npcs.filter(function(n){return n.team==='doc';}).length;
+    var curPol=state.npcs.filter(function(n){return n.team==='pol';}).length;
+    while(curDoc<wantDoc){state.npcs.push(makeUnit('ND'+Math.random(),'npc',40+Math.random()*820,40+Math.random()*520,'doc'));curDoc++;}
+    while(curPol<wantPol){state.npcs.push(makeUnit('NP'+Math.random(),'npc',40+Math.random()*820,40+Math.random()*520,'pol'));curPol++;}
+    while(curDoc>wantDoc){var i=state.npcs.findIndex(function(n){return n.team==='doc';});if(i<0)break;state.npcs.splice(i,1);curDoc--;}
+    while(curPol>wantPol){var i=state.npcs.findIndex(function(n){return n.team==='pol';});if(i<0)break;state.npcs.splice(i,1);curPol--;}
+  }
+  function changeHonor(docDelta,polDelta,msg){
+    state.honor.doc=Math.max(0,Math.min(100,state.honor.doc+docDelta));
+    state.honor.pol=Math.max(0,Math.min(100,state.honor.pol+polDelta));
+    syncNpcCount();
+    log(docDelta>0?'doc':(polDelta>0?'pol':'sys'),msg+'（医生 '+fmtDelta(docDelta)+' / 警方 '+fmtDelta(polDelta)+'）');
+  }
+  function fmtDelta(d){return (d>0?'+':'')+d;}
+
+  // ---------- 感染判定 ----------
+  function infectProb(wound,env,move){
+    var base={scratch:.05,gun:.15,stab:.30,trap:.40}[wound];
+    var ec={clean:.5,normal:1,dirty:2}[env];
+    var mb={none:0,mid:.10,far:.20}[move];
+    return Math.max(0,Math.min(1,base*ec+mb));
+  }
+  function rollInfect(target,wound,env,move){
+    var p=infectProb(wound,env,move);
+    var hit=Math.random()<p;
+    if(hit&&target&&target.team!=='patient'&&target.type!=='npc'){
+      addState(target,'inf');
+      log('sys',(target.type==='doctor'?'医生':'警方')+' 被判定【感染】('+Math.round(p*100)+'%)');
+    }
+    return {p:p,hit:hit};
+  }
+  function addState(u,type){if(!u.states.some(function(s){return s===type;}))u.states.push(type);}
+
+  // ---------- 主循环 ----------
+  var lastT=performance.now();
+  function tick(now){
+    var realDt=Math.min(.05,(now-lastT)/1000);lastT=now;
+    if(state.running){
+      var dt=realDt*state.speed;
+      state.t+=dt;
+      updateWind();
+      updateGases(dt);
+      updatePatients(dt);
+      updateStates(dt);
+      updateRadio(dt);
+    }
+    draw();updateHud();
+    requestAnimationFrame(tick);
+  }
+  function updateGases(dt){
+    var w=state.wind,sp=GAS_SPEED[w.level];
+    for(var i=state.gases.length-1;i>=0;i--){
+      var g=state.gases[i];
+      g.age+=dt;
+      g.x+=Math.cos(w.angle)*sp*dt*PPM;
+      g.y+=Math.sin(w.angle)*sp*dt*PPM;
+      // 云内玩家受伤+感染
+      state.units.forEach(function(u){
+        if(u.type==='doctor'||u.type==='police'){
+          if(dist(u.x,u.y,g.x,g.y)<=g.r){u.hp-=GAS_DPS*dt;addState(u,'inf');}
+        }
+      });
+      if(g.age>=GAS_LIFE){state.gases.splice(i,1);log('sys','一团毒气消散');}
+    }
+  }
+  function updatePatients(dt){
+    var hotspots=[[250,150],[450,300],[250,470],[650,480]];
+    state.units.forEach(function(u){
+      if(u.type!=='patient')return;
+      if(!u.target)u.target=hotspots[Math.floor(Math.random()*hotspots.length)];
+      var dx=u.target[0]-u.x,dy=u.target[1]-u.y,d=Math.hypot(dx,dy);
+      if(d<12){u.target=hotspots[Math.floor(Math.random()*hotspots.length)];return;}
+      var vx=dx/d,vy=dy/d;
+      // 远离靠近的人(玩家/NPC)
+      var nearest=null,nd=1e9;
+      var all=state.units.concat(state.npcs);
+      all.forEach(function(o){
+        if(o===u||o.type==='patient')return;
+        var dd=dist(u.x,u.y,o.x,o.y);
+        if(dd<nd){nd=dd;nearest=o;}
+      });
+      if(nearest&&nd<70){vx=-((nearest.x-u.x)/(nd||1));vy=-((nearest.y-u.y)/(nd||1));}
+      u.x+=vx*14*dt;u.y+=vy*14*dt;
+      u.x=Math.max(10,Math.min(W-10,u.x));u.y=Math.max(10,Math.min(H-10,u.y));
+    });
+  }
+  function updateStates(dt){
+    state.units.forEach(function(u){
+      if(u.type==='patient')return;
+      if(u.states.indexOf('inf')>=0)u.hp-=1*dt;
+      if(u.states.indexOf('bleed')>=0)u.hp-=2*dt;
+      if(u.hp<=0&&u.alive){u.alive=false;u.hp=0;}
+    });
+  }
+  function updateRadio(dt){
+    if(state.radioHp<100&&state.radioHp>0)state.radioHp=Math.max(0,state.radioHp-dt*0.5);
+  }
+  function dist(x1,y1,x2,y2){return Math.hypot(x1-x2,y1-y2);}
+
+  // ---------- 绘制 ----------
+  var map=document.getElementById('map'),ctx=map.getContext('2d');
+  var comp=document.getElementById('compass'),cctx=comp.getContext('2d');
+  function draw(){
+    ctx.fillStyle='#0a0e14';ctx.fillRect(0,0,W,H);
+    // 网格
+    ctx.strokeStyle='rgba(48,54,61,.35)';ctx.lineWidth=1;
+    for(var x=0;x<=W;x+=50){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+    for(var y=0;y<=H;y+=50){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+    // 热点区
+    var hotspots=[[250,150,70],[450,300,80],[250,470,70],[650,480,75]];
+    ctx.setLineDash([6,5]);ctx.strokeStyle='rgba(210,153,34,.5)';ctx.fillStyle='rgba(210,153,34,.04)';
+    hotspots.forEach(function(h){ctx.beginPath();ctx.arc(h[0],h[1],h[2],0,7);ctx.fill();ctx.stroke();});
+    ctx.setLineDash([]);
+    // 电台
+    ctx.fillStyle='#555';ctx.fillRect(440,290,20,20);
+    ctx.strokeStyle='#999';ctx.beginPath();ctx.moveTo(450,290);ctx.lineTo(450,272);ctx.stroke();
+    ctx.fillStyle='#ddd';ctx.font='11px sans-serif';ctx.fillText('电台 '+Math.round(state.radioHp)+'%',415,320);
+    // 接应点候选位
+    ctx.fillStyle='rgba(96,165,250,.25)';
+    [[120,80],[820,90],[140,540],[800,540],[450,80],[450,540],[80,320],[840,320]].forEach(function(p){ctx.beginPath();ctx.arc(p[0],p[1],5,0,7);ctx.fill();});
+    // 空投
+    state.airdrops.forEach(function(a){ctx.fillStyle='rgba(210,153,34,.5)';ctx.fillRect(a.x-6,a.y-6,12,12);});
+    // 毒气云
+    state.gases.forEach(function(g){
+      var grd=ctx.createRadialGradient(g.x,g.y,0,g.x,g.y,g.r);
+      grd.addColorStop(0,'rgba(63,185,80,.45)');grd.addColorStop(1,'rgba(63,185,80,0)');
+      ctx.fillStyle=grd;ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(63,185,80,.6)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(g.x,g.y,g.r,0,7);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='rgba(63,185,80,.9)';ctx.font='10px sans-serif';ctx.fillText('毒气 '+Math.ceil(GAS_LIFE-g.age)+'s',g.x-16,g.y-g.r-6);
+    });
+    // 陷阱
+    state.traps.forEach(function(t){ctx.strokeStyle='rgba(229,72,77,.7)';ctx.beginPath();ctx.moveTo(t.x-5,t.y-5);ctx.lineTo(t.x+5,t.y+5);ctx.moveTo(t.x+5,t.y-5);ctx.lineTo(t.x-5,t.y+5);ctx.stroke();});
+    // 选中单位听觉椭圆
+    if(state.selected){
+      var u=findUnit(state.selected);
+      if(u&&(u.type==='doctor'||u.type==='police'))drawHearing(u);
+    }
+    // NPC
+    state.npcs.forEach(function(n){
+      ctx.fillStyle=n.team==='doc'?'#a371f7':'#60a5fa';
+      ctx.save();ctx.translate(n.x,n.y);ctx.rotate(Math.PI/4);ctx.fillRect(-4,-4,8,8);ctx.restore();
+    });
+    // 玩家单位
+    state.units.forEach(function(u){
+      if(!u.alive)return;
+      var col=u.type==='doctor'?'#e5484d':(u.type==='police'?'#3b82f6':'#d29922');
+      var r=u.type==='patient'?6:9;
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(u.x,u.y,r,0,7);ctx.fill();
+      if(state.selected===u.id){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(u.x,u.y,r+4,0,7);ctx.stroke();}
+      if(u.type==='doctor'){ctx.fillStyle='#fff';ctx.font='bold 10px sans-serif';ctx.fillText('医',u.x-5,u.y+3);}
+      if(u.type==='patient'){ctx.fillStyle='#000';ctx.font='9px sans-serif';ctx.fillText('病',u.x-5,u.y+3);}
+      // 状态点
+      if(u.states.length){ctx.fillStyle='#a371f7';ctx.beginPath();ctx.arc(u.x+r,u.y-r,3,0,7);ctx.fill();}
+    });
+    // 风向标(左上角)
+    drawWindArrow(60,60);
+  }
+  function drawHearing(u){
+    var base=HEAR_BASE[u.type]*PPM*HEAR_MULT.walk;
+    var a=state.wind.angle,lv=state.wind.level,pos=HEAR_POS[lv],neg=HEAR_NEG[lv];
+    ctx.beginPath();
+    for(var i=0;i<=72;i++){
+      var ang=i/72*Math.PI*2;
+      var rel=Math.cos(ang-a);
+      var f=rel>=0?1+(pos-1)*rel:1+(1-neg)*rel;
+      var r=base*f;
+      var px=u.x+Math.cos(ang)*r,py=u.y+Math.sin(ang)*r;
+      if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    }
+    ctx.closePath();
+    ctx.fillStyle='rgba(96,165,250,.07)';ctx.fill();
+    ctx.strokeStyle='rgba(96,165,250,.55)';ctx.lineWidth=1.5;ctx.stroke();
+  }
+  function drawWindArrow(cx,cy){
+    var a=state.wind.angle;
+    ctx.fillStyle='rgba(13,17,23,.7)';ctx.beginPath();ctx.arc(cx,cy,26,0,7);ctx.fill();
+    ctx.strokeStyle='#d29922';ctx.lineWidth=2;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(a+Math.PI/2);
+    ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(0,16);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,-16);ctx.lineTo(-6,-6);ctx.lineTo(6,-6);ctx.closePath();ctx.fillStyle='#d29922';ctx.fill();
+    ctx.restore();
+    ctx.fillStyle='#8b949e';ctx.font='10px sans-serif';ctx.fillText('风',cx-5,cy+38);
+  }
+  function drawCompass(){
+    var a=state.wind.angle,lv=state.wind.level;
+    cctx.clearRect(0,0,128,128);
+    cctx.fillStyle='#161b22';cctx.beginPath();cctx.arc(64,64,62,0,7);cctx.fill();
+    cctx.strokeStyle='#30363d';cctx.beginPath();cctx.arc(64,64,62,0,7);cctx.stroke();
+    cctx.fillStyle='#8b949e';cctx.font='11px sans-serif';cctx.textAlign='center';
+    cctx.fillText('北',64,20);cctx.fillText('南',64,116);cctx.fillText('西',16,68);cctx.fillText('东',112,68);
+    cctx.save();cctx.translate(64,64);cctx.rotate(a+Math.PI/2);
+    var len=20+lv*7;
+    var grd=cctx.createLinearGradient(0,len,0,-len);
+    grd.addColorStop(0,'#d29922');grd.addColorStop(1,'#ff6369');
+    cctx.fillStyle=grd;cctx.beginPath();cctx.moveTo(0,-len);cctx.lineTo(-9,0);cctx.lineTo(0,len);cctx.lineTo(9,0);cctx.closePath();cctx.fill();
+    cctx.restore();cctx.textAlign='left';
+  }
+
+  // ---------- HUD ----------
+  function fmtTime(t){return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');}
+  function updateHud(){
+    document.getElementById('timeStr').textContent=fmtTime(state.t);
+    document.getElementById('radioStat').textContent=state.radioHp<=0?'已拆除':(state.radioHp<100?'拆除中 '+Math.round(state.radioHp)+'%':'完好');
+    document.getElementById('radioStat').style.color=state.radioHp<=0?'var(--doc2)':'var(--txt)';
+    var dh=Math.round(state.honor.doc),ph=100-dh;
+    document.getElementById('docHonorTxt').textContent=dh+'%';
+    document.getElementById('polHonorTxt').textContent=ph+'%';
+    document.getElementById('honorDoc').style.width=dh+'%';
+    document.getElementById('honorPol').style.width=ph+'%';
+    document.getElementById('docNpcTxt').textContent=state.npcs.filter(function(n){return n.team==='doc';}).length;
+    document.getElementById('polNpcTxt').textContent=state.npcs.filter(function(n){return n.team==='pol';}).length;
+    var deg=Math.round((state.wind.angle%(2*Math.PI))/(Math.PI/180));
+    if(deg<0)deg+=360;
+    document.getElementById('windDirTxt').textContent=DIR_NAME[Math.floor(deg/45)%8]+' · '+deg+'°';
+    document.getElementById('windLvTxt').textContent=WIND_LV_NAME[state.wind.level];
+    document.getElementById('gasSpeedTxt').textContent=GAS_SPEED[state.wind.level]+' m/s';
+    document.getElementById('windNextTxt').textContent=windNext().toFixed(1)+'s';
+    drawCompass();
+    renderSel();
+  }
+  function findUnit(id){
+    for(var i=0;i<state.units.length;i++)if(state.units[i].id===id)return state.units[i];
+    return null;
+  }
+  function renderSel(){
+    var el=document.getElementById('selInfo');
+    var u=state.selected?findUnit(state.selected):null;
+    if(!u){el.innerHTML='未选中单位。点击地图上的圆点。';return;}
+    var name={doctor:'医生',police:'警方',patient:'病人',npc:'NPC'}[u.type];
+    var st='';
+    if(u.states.length){
+      st='<div class="states">'+u.states.map(function(s){
+        var m={inf:['感染 -1/s','inf'],bleed:['流血 -2/s','bleed'],frac:['骨折 -30%','frac']}[s];
+        return '<span class="state '+m[1]+'">'+m[0]+'</span>';
+      }).join('')+'</div>';
+    }else st='<div class="none">无状态</div>';
+    el.innerHTML='<b>'+name+' '+u.id+'</b> · HP <b>'+Math.round(u.hp)+'/'+u.maxHp+'</b>'+
+      '<div class="hpbar"><i style="width:'+Math.max(0,u.hp/u.maxHp*100)+'%"></i></div>'+
+      (u.type==='patient'?'<div class="none" style="color:var(--patient)">病人不吃状态</div>':'')+st;
+  }
+  function renderLog(){document.getElementById('log').innerHTML=state.logs.join('');}
+
+  // ---------- 事件绑定 ----------
+  document.getElementById('btnPlay').addEventListener('click',function(){
+    state.running=!state.running;
+    this.textContent=state.running?'⏸ 暂停':'▶ 继续';
+    this.classList.toggle('on',state.running);
+  });
+  document.querySelectorAll('.spd').forEach(function(b){
+    b.addEventListener('click',function(){
+      state.speed=Number(b.dataset.s);
+      document.querySelectorAll('.spd').forEach(function(x){x.classList.remove('on');});
+      b.classList.add('on');
+    });
+  });
+  document.getElementById('btnReset').addEventListener('click',function(){state=initState();syncNpcCount();log('sys','沙盘已重置');});
+
+  function updateProb(){
+    var p=infectProb(document.getElementById('wound').value,document.getElementById('env').value,document.getElementById('move').value);
+    document.getElementById('probPct').textContent=Math.round(p*100)+'%';
+    document.getElementById('probBar').style.width=(p*100)+'%';
+  }
+  ['wound','env','move'].forEach(function(id){document.getElementById(id).addEventListener('change',updateProb);});
+  document.getElementById('btnRoll').addEventListener('click',function(){
+    var wound=document.getElementById('wound').value;
+    var r=rollInfect(null,wound,document.getElementById('env').value,document.getElementById('move').value);
+    document.getElementById('rollResult').innerHTML=r.hit?'<span style="color:var(--doc2)">判定命中：感染！</span>':'<span style="color:var(--gas)">判定未命中：未感染</span>';
+    log('sys','感染判定 '+Math.round(r.p*100)+'% → '+(r.hit?'感染':'安全'));
+  });
+
+  map.addEventListener('click',function(e){
+    var rect=map.getBoundingClientRect();
+    var x=(e.clientX-rect.left)*(W/rect.width),y=(e.clientY-rect.top)*(H/rect.height);
+    var best=null,bd=18;
+    state.units.forEach(function(u){if(!u.alive)return;var d=dist(x,y,u.x,u.y);if(d<bd){bd=d;best=u;}});
+    if(best){state.selected=best.id;log('sys','选中 '+(best.type==='doctor'?'医生':best.type==='police'?'警方':'病人')+' '+best.id);}
+  });
+
+  function selPlayer(){var u=state.selected?findUnit(state.selected):null;return (u&&(u.type==='doctor'||u.type==='police'))?u:null;}
+  document.getElementById('evtTreat').addEventListener('click',function(){changeHonor(8,-8,'医生治疗 1 名病人');});
+  document.getElementById('evtRescue').addEventListener('click',function(){changeHonor(-8,8,'警方救出 1 名病人');});
+  document.getElementById('evtKill').addEventListener('click',function(){changeHonor(4,-4,'医生击杀 1 名警方玩家');});
+  document.getElementById('evtStab').addEventListener('click',function(){
+    var u=selPlayer();
+    if(!u){log('sys','请先选中一名玩家单位');return;}
+    var r=rollInfect(u,'stab','normal','none');
+    document.getElementById('rollResult').innerHTML=r.hit?'<span style="color:var(--doc2)">刀伤命中：目标感染！</span>':'<span style="color:var(--gas)">刀伤未造成感染</span>';
+  });
+  document.getElementById('evtGas').addEventListener('click',function(){
+    var u=selPlayer();
+    var x=u?u.x:W/2,y=u?u.y:H/2;
+    state.gases.push({x:x,y:y,r:GAS_R*PPM,age:0});
+    log('gas','投出毒气弹：半径 '+GAS_R+'m / '+GAS_LIFE+'s / 云内 5点/s + 感染');
+  });
+  document.getElementById('evtTrap').addEventListener('click',function(){
+    var u=selPlayer();var x=u?u.x:W/2,y=u?u.y:H/2;
+    state.traps.push({x:x,y:y});
+    log('doc','布置陷阱：35点 + 流血 + 20%骨折');
+  });
+  document.getElementById('evtRadio').addEventListener('click',function(){
+    if(state.radioHp<=0){log('sys','电台已拆除');return;}
+    state.radioHp=Math.max(0,state.radioHp-10);
+    changeHonor(0,0,'拆除电台进度 +10%（当前 '+Math.round(state.radioHp)+'%）');
+    if(state.radioHp<=0){changeHonor(10,-10,'电台拆除完成，警方禁止复活');log('doc','⚠ 电台已被拆除！');}
+  });
+  document.getElementById('evtAirdrop').addEventListener('click',function(){
+    state.airdrops.push({x:80+Math.random()*(W-160),y:80+Math.random()*(H-160)});
+    log('pol','空投补给刷新（无标记，仅全局通告）');
+  });
+
+  // ---------- 启动 ----------
+  state=initState();syncNpcCount();updateProb();
+  log('sys','沙盘就绪：柏林噪声风向 / 毒气随风 / 听觉椭圆 / 感染判定 / 荣誉联动');
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
