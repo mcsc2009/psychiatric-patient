@@ -2,8 +2,11 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>《精神病患》核心循环验证原型 v0.1</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <title>《精神病患》核心循环验证原型 v0.2（AI 已启用）</title>
 <style>
   :root{
     --bg:#0d1117;--bg2:#161b22;--card:#1c2128;--line:#30363d;
@@ -87,8 +90,9 @@
 <div class="app">
   <header>
     <h1>《精神病患》核心循环验证</h1>
-    <span class="badge">原型 v0.1 · 战术沙盘</span>
+    <span class="badge" style="color:var(--gas);border-color:var(--gas)">v0.2 · AI 移动已启用</span>
     <div class="topstats">
+      <span class="stat" style="color:var(--gas)">● 单位自动行动中</span>
       <span class="stat">游戏时间 <b id="timeStr">00:00</b></span>
       <span class="stat">电台 <b id="radioStat">完好</b></span>
     </div>
@@ -143,7 +147,7 @@
           <button class="spd" data-s="12">12×</button>
           <button id="btnReset">重置</button>
         </div>
-        <div class="footnote">速度即"1 现实秒 = N 游戏秒"。默认 6×，毒气 30 秒≈5 秒现实时间。</div>
+        <div class="footnote">速度即"1 现实秒 = N 游戏秒"。默认 6×，毒气 30 秒≈5 秒现实时间。<b style="color:var(--gas)">医生会追病人、警方会追医生、NPC 会巡逻——无需手动操作。</b></div>
       </div>
 
       <div class="panel">
